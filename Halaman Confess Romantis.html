@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ada yang ingin kubilang</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@1,9..144,500;1,9..144,700&family=Quicksand:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--wine:#2a0a1f;--plum:#5b1a45;--rose:#ff6b8b;--blush:#ffd9e2;--gold:#f6c177;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*,*::before,*::after{box-sizing:inherit}
+html,body{height:100%;margin:0}
+body{background:radial-gradient(120% 90% at 50% 0%,var(--plum),var(--wine) 70%);color:var(--blush);font-family:Quicksand,system-ui,sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+.stage{position:relative;z-index:2;height:100%;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center}
+.scene{display:none;max-width:520px;width:100%;flex-direction:column;align-items:center;gap:28px}
+.scene.on{display:flex;animation:in .9s ease both}
+@keyframes in{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+h1,h2{font-family:Fraunces,Georgia,serif;font-style:italic;font-weight:700;margin:0;line-height:1.2;text-wrap:balance}
+h1{font-size:clamp(2rem,8vw,3.2rem)}
+h2{font-size:clamp(1.6rem,6.2vw,2.4rem)}
+p{margin:0;line-height:1.6;max-width:34ch}
+.lines{min-height:5.5em;font-family:Fraunces,Georgia,serif;font-style:italic;font-size:1.25rem;color:var(--gold)}
+.heart{font-size:64px;animation:beat 1.2s infinite;filter:drop-shadow(0 0 18px var(--rose))}
+@keyframes beat{0%,100%{transform:scale(1)}15%{transform:scale(1.2)}30%{transform:scale(1)}45%{transform:scale(1.14)}}
+.row{display:flex;gap:18px;align-items:center;justify-content:center;min-height:84px;flex-wrap:wrap}
+button{font:inherit;font-weight:700;font-size:1.1rem;border:0;border-radius:999px;padding:14px 34px;cursor:pointer;color:#fff;transition:transform .25s,box-shadow .25s}
+.yes{background:linear-gradient(135deg,var(--rose),#ff3d6e);box-shadow:0 8px 30px rgba(255,61,110,.45);transform:scale(var(--s,1))}
+.yes:focus-visible,.no:focus-visible,.go:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.no{background:rgba(255,217,226,.14);color:var(--blush);border:1px solid rgba(255,217,226,.35);transition:left .28s cubic-bezier(.3,1.6,.5,1),top .28s cubic-bezier(.3,1.6,.5,1)}
+.no.run{position:fixed;z-index:9}
+.go{background:var(--gold);color:var(--wine);box-shadow:0 8px 30px rgba(246,193,119,.35)}
+.dots{display:flex;gap:8px}.dots i{width:8px;height:8px;border-radius:50%;background:rgba(255,217,226,.25)}.dots i.f{background:var(--rose)}
+#mute{position:fixed;z-index:10;top:calc(12px + env(safe-area-inset-top,0px));right:12px;padding:8px 14px;font-size:.9rem;background:rgba(255,217,226,.14);border:1px solid rgba(255,217,226,.3);display:none}
+.final{font-size:1.15rem}
+@media (prefers-reduced-motion:reduce){.heart{animation:none}.scene.on{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="fx"></canvas>
+<button id="mute" aria-label="Matikan atau nyalakan musik">♪ Musik</button>
+<main class="stage">
+  <section class="scene on" id="s-intro">
+    <div class="heart">💗</div>
+    <h1 id="t-intro">Ada sesuatu untuk kamu</h1>
+    <p>Nyalakan suara, lalu buka pelan-pelan.</p>
+    <button class="go" id="start">Buka</button>
+  </section>
+
+  <section class="scene" id="s-film">
+    <div class="lines" id="film"></div>
+  </section>
+
+  <section class="scene" id="s-q">
+    <div class="dots" id="dots"></div>
+    <h2 id="q"></h2>
+    <div class="row" id="row">
+      <button class="yes" id="yes"></button>
+      <button class="no" id="no">Tidak</button>
+    </div>
+    <p id="hint" style="min-height:3.2em;opacity:.8"></p>
+  </section>
+
+  <section class="scene" id="s-end">
+    <div class="heart">💞</div>
+    <h1 id="end-title"></h1>
+    <p class="final" id="end-msg"></p>
+  </section>
+</main>
+
+<script>
+// ====== UBAH BAGIAN INI ======
+const NAMA  = "Sayang";            // nama dia
+const DARI  = "Aku";               // nama kamu
+const FILM  = [                    // kalimat yang muncul seperti video
+  "Ada seseorang yang diam-diam memperhatikanmu…",
+  "Yang selalu senang mendengar ceritamu.",
+  "Yang tersenyum setiap namamu muncul di layar.",
+  "Dan hari ini, ia memberanikan diri."
+];
+const PERTANYAAN = [               // [pertanyaan, teks tombol Ya]
+  ["Hai " + NAMA + ", boleh aku tanya sesuatu?", "Boleh"],
+  ["Kamu tahu nggak, aku sering mikirin kamu?", "Tahu"],
+  ["Kalau kubilang kamu bikin hariku lebih indah, kamu percaya?", "Percaya"],
+  ["Siap dengar hal yang penting?", "Siap"],
+  [NAMA + ", maukah kamu jadi pacarku?", "Mau"]
+];
+const TIDAK_TEKS = ["Tidak","Yakin?","Coba pikir lagi","Jangan gitu dong","Please…","Masa sih?","Tombolnya malu","Klik Ya aja","Kejar aku dong"];
+const AKHIR_JUDUL = "Terima kasih, " + NAMA + " 💗";
+const AKHIR_PESAN = "Kamu baru saja bikin aku jadi orang paling bahagia hari ini. Mulai sekarang, biar aku yang jagain senyummu. — " + DARI;
+// ==============================
+
+const $ = id => document.getElementById(id);
+const show = id => { document.querySelectorAll('.scene').forEach(s => s.classList.remove('on')); $(id).classList.add('on'); };
+
+/* ---------- Musik (kotak musik sintetis, dibuat langsung di browser) ---------- */
+let ac, master, playing = false, muted = false, bar = 0, timer;
+const N = {C4:261.63,D4:293.66,E4:329.63,F4:349.23,G4:392,A4:440,B4:493.88,C5:523.25,D5:587.33,E5:659.25,G5:783.99,A3:220,F3:174.61,G3:196,C3:130.81,E3:164.81,B3:246.94};
+const CH = [["C3","E4","G4","C5"],["A3","C4","E4","A4"],["F3","A3","C4","F4"],["G3","B3","D4","G4"]];
+const MEL = [["E5","D5","C5","E5"],["C5","E5","D5","C5"],["A4","C5","F4","A4"],["B4","D5","G5","D5"]];
+function tone(f,t,d,v,type){const o=ac.createOscillator(),g=ac.createGain();o.type=type||'triangle';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(master);o.start(t);o.stop(t+d+.05)}
+function playBar(){
+  const t0 = ac.currentTime + .05, step = .42, c = CH[bar%4], m = MEL[bar%4];
+  for(let i=0;i<8;i++) tone(N[c[[0,1,2,3,2,1,2,3][i]]], t0+i*step, 1.4, .09);
+  tone(N[c[0]], t0, 3, .07, 'sine');
+  for(let i=0;i<4;i++) tone(N[m[i]], t0+i*step*2+step, 1.6, .11, 'sine');
+  bar++;
+}
+function startMusic(){
+  if(playing) return;
+  ac = new (window.AudioContext||window.webkitAudioContext)();
+  master = ac.createGain(); master.gain.value = .9;
+  const dl = ac.createDelay(); dl.delayTime.value = .33;
+  const fb = ac.createGain(); fb.gain.value = .35;
+  master.connect(ac.destination); master.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(ac.destination);
+  playing = true; playBar();
+  timer = setInterval(playBar, 8*420);
+  $('mute').style.display = 'block';
+}
+$('mute').onclick = () => { if(!ac) return; muted = !muted; master.gain.value = muted ? 0 : .9; $('mute').textContent = muted ? '♪ Mati' : '♪ Musik'; };
+
+/* ---------- Animasi latar (kelopak, hati, bintang) ---------- */
+const cv = $('fx'), cx = cv.getContext('2d'); let W, H, P = [], B = [];
+function size(){ const d = devicePixelRatio||1; W = innerWidth; H = innerHeight; cv.width = W*d; cv.height = H*d; cx.setTransform(d,0,0,d,0,0); }
+addEventListener('resize', size); size();
+const rnd = (a,b) => a + Math.random()*(b-a);
+for(let i=0;i<46;i++) P.push({x:rnd(0,W),y:rnd(0,H),s:rnd(8,26),v:rnd(.3,1.1),w:rnd(0,6),k:Math.random()<.6?'♥':(Math.random()<.5?'✦':'❀'),a:rnd(.15,.5)});
+function frame(){
+  cx.clearRect(0,0,W,H);
+  for(const p of P){
+    p.y -= p.v; p.w += .02; p.x += Math.sin(p.w)*.6;
+    if(p.y < -30){ p.y = H+30; p.x = rnd(0,W); }
+    cx.globalAlpha = p.a; cx.fillStyle = p.k==='✦' ? '#f6c177' : '#ff6b8b';
+    cx.font = p.s+'px serif'; cx.fillText(p.k,p.x,p.y);
+  }
+  for(let i=B.length-1;i>=0;i--){
+    const b = B[i]; b.x += b.vx; b.y += b.vy; b.vy += .09; b.l -= .008;
+    if(b.l <= 0){ B.splice(i,1); continue; }
+    cx.globalAlpha = b.l; cx.fillStyle = b.c; cx.font = b.s+'px serif'; cx.fillText(b.k,b.x,b.y);
+  }
+  cx.globalAlpha = 1; requestAnimationFrame(frame);
+}
+frame();
+function burst(x,y,n){
+  const cs = ['#ff6b8b','#ffd9e2','#f6c177','#ff3d6e'];
+  for(let i=0;i<n;i++){ const a = rnd(0,Math.PI*2), sp = rnd(2,9);
+    B.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-3,s:rnd(14,34),l:1,k:Math.random()<.7?'♥':'✦',c:cs[i%4]}); }
+}
+
+/* ---------- Alur ---------- */
+$('start').onclick = () => {
+  startMusic(); show('s-film');
+  const box = $('film'); let i = 0;
+  (function next(){
+    if(i >= FILM.length){ setTimeout(() => { show('s-q'); ask(); }, 900); return; }
+    box.style.transition = 'none'; box.style.opacity = 0; box.textContent = FILM[i++];
+    requestAnimationFrame(() => requestAnimationFrame(() => { box.style.transition = 'opacity 1s'; box.style.opacity = 1; }));
+    setTimeout(() => { box.style.transition = 'opacity .8s'; box.style.opacity = 0; }, 2800);
+    setTimeout(next, 3700);
+  })();
+};
+
+let qi = 0, miss = 0;
+const no = $('no'), yes = $('yes');
+function ask(){
+  miss = 0; yes.style.setProperty('--s', 1);
+  no.classList.remove('run'); no.style.left = no.style.top = ''; no.textContent = TIDAK_TEKS[0];
+  $('q').textContent = PERTANYAAN[qi][0]; yes.textContent = PERTANYAAN[qi][1];
+  $('hint').textContent = '';
+  $('dots').innerHTML = PERTANYAAN.map((_,i) => '<i class="'+(i<=qi?'f':'')+'"></i>').join('');
+  $('s-q').classList.remove('on'); void $('s-q').offsetWidth; $('s-q').classList.add('on');
+}
+yes.onclick = e => {
+  burst(e.clientX||W/2, e.clientY||H/2, qi === PERTANYAAN.length-1 ? 160 : 24);
+  if(qi < PERTANYAAN.length-1){ qi++; ask(); return; }
+  setTimeout(() => {
+    $('end-title').textContent = AKHIR_JUDUL; $('end-msg').textContent = AKHIR_PESAN; show('s-end');
+    let n = 0; const iv = setInterval(() => { burst(rnd(W*.15,W*.85), rnd(H*.15,H*.6), 50); if(++n > 12) clearInterval(iv); }, 450);
+  }, 700);
+};
+
+/* Tombol Tidak: selalu kabur dan tidak bisa diklik */
+function dodge(){
+  const r = no.getBoundingClientRect(), bw = r.width || 110, bh = r.height || 48, y = yes.getBoundingClientRect();
+  let x, t, tries = 0;
+  do { x = rnd(12, W-bw-12); t = rnd(70, H-bh-12); tries++; }
+  while(tries < 30 && x < y.right+30 && x+bw > y.left-30 && t < y.bottom+30 && t+bh > y.top-30);
+  no.classList.add('run'); no.style.left = x+'px'; no.style.top = t+'px';
+  miss++; no.textContent = TIDAK_TEKS[miss % TIDAK_TEKS.length];
+  yes.style.setProperty('--s', Math.min(1 + miss*.12, 2.2));
+  const hints = ['Tombolnya kayaknya takut sama kamu 😅','Kok kabur ya? Mungkin maksudnya “Ya”.','Hampir! Coba lagi… atau klik Ya 💗'];
+  $('hint').textContent = miss > 2 ? hints[miss % 3] : '';
+}
+['pointerenter','pointerdown','mousedown','focus'].forEach(ev => no.addEventListener(ev, e => { e.preventDefault(); dodge(); if(ev==='focus') no.blur(); }));
+no.addEventListener('touchstart', e => { e.preventDefault(); dodge(); }, {passive:false});
+no.addEventListener('click', e => { e.preventDefault(); e.stopImmediatePropagation(); dodge(); }, true);
+document.addEventListener('pointermove', e => {
+  if(!$('s-q').classList.contains('on')) return;
+  const r = no.getBoundingClientRect(), cxn = r.left+r.width/2, cyn = r.top+r.height/2;
+  if(Math.hypot(e.clientX-cxn, e.clientY-cyn) < 85) dodge();
+});
+</script>
+</body>
+</html>
